@@ -3,9 +3,10 @@
 #include "hardware/pio.h"
 #include "hardware/clocks.h"
 #include "i2s.pio.h"
+#include <stdio.h>
 
-#define PIN_DIN 18
-#define PIN_BCK 19
+#define PIN_DIN 30
+#define PIN_BCK 31
 #define SAMPLE_RATE 48000
 #define NOTE_HZ 440.0f // A4
 #define AMPLITUDE 2000000.0f
@@ -22,6 +23,7 @@ int notes_freq[7] = {261, 294, 329, 349, 392, 440, 493}; // C4 to B4
 int main(void) {
     PIO pio = pio0;
     uint sm = 0;
+    pio_set_gpio_base(pio, 16);
     uint offset = pio_add_program(pio, &i2s_program);
     i2s_program_init(pio, sm, offset, PIN_DIN, PIN_BCK, SAMPLE_RATE);
 
@@ -38,5 +40,6 @@ int main(void) {
 
         pio_sm_put_blocking(pio, sm, word);
         pio_sm_put_blocking(pio, sm, word);
+
     }
 }
