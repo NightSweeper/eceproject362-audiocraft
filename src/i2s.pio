@@ -21,12 +21,21 @@ public entry_point:
 .wrap
 
 % c-sdk {
+// clkdiv must be a whole number so BCK has no jitter.
+// 128 PIO cycles per stereo frame, so sample rate = sys_clk / (clkdiv * 128)
 static inline void i2s_program_init(PIO pio, uint sm, uint offset,
-                                    uint din_pin, uint bck_pin, uint sample_rate) {
+                                    uint din_pin, uint bck_pin, uint clkdiv) {
     // LRCK is always bck_pin + 1 (side-set drives them as a pair)
-    pio_gpio_init(pio, din_pin);
+    for (uint p = din_pin; p <= din_pin; p++) pio_gpio_init(pio, p);
     pio_gpio_init(pio, bck_pin);
     pio_gpio_init(pio, bck_pin + 1);
+
+    // slow, gentle edges to reduce ringing on wires
+    uint pins[3] = { din_pin, bck_pin, bck_pin + 1 };
+    for (int i = 0; i < 3; i++) {
+        gpio_set_drive_strength(pins[i], GPIO_DRIVE_STRENGTH_2MA);
+        gpio_set_slew_rate(pins[i], GPIO_SLEW_RATE_SLOW);
+    }
 
     pio_sm_set_consecutive_pindirs(pio, sm, din_pin, 1, true);
     pio_sm_set_consecutive_pindirs(pio, sm, bck_pin, 2, true);
@@ -36,10 +45,7 @@ static inline void i2s_program_init(PIO pio, uint sm, uint offset,
     sm_config_set_sideset_pins(&c, bck_pin);
     sm_config_set_out_shift(&c, false, true, 32);   // MSB first, autopull at 32 bits
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
-
-    // 128 PIO cycles per stereo frame (64 bits x 2 cycles each)
-    float div = (float)clock_get_hz(clk_sys) / (sample_rate * 128.0f);
-    sm_config_set_clkdiv(&c, div);
+    sm_config_set_clkdiv(&c, (float)clkdiv);        // whole number = zero jitter
 
     pio_sm_init(pio, sm, offset + i2s_offset_entry_point, &c);
     pio_sm_set_enabled(pio, sm, true);
